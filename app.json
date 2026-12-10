@@ -34,7 +34,19 @@
     "plugins": [
       "expo-router",
       "expo-video",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "O FlowForMe usa suas fotos e vídeos para copiá-los para o seu backup.",
+          "savePhotosPermission": false,
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": [
+            "photo",
+            "video"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
