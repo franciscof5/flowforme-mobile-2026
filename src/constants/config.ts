@@ -46,4 +46,10 @@ export const STORAGE_KEYS = {
   localVideosPrefix: '@flowforme/local-videos',
   /** Marker for a recording in flight, used for crash recovery. */
   pendingRecording: '@flowforme/pending-recording',
+  /** Prefix for the per-user DCIM → B2 sync ledger. */
+  dcimLedgerPrefix: '@flowforme/dcim-ledger',
+  /** Chosen "sync from" date (epoch ms) for the DCIM → B2 sync. */
+  dcimSyncSince: '@flowforme/dcim-sync-since',
+  /** When `true`, auto-sync stays paused until the user syncs manually. */
+  dcimSyncPaused: '@flowforme/dcim-sync-paused',
 } as const;
