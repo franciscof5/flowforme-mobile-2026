@@ -9,10 +9,11 @@ import {
   runDcimSync,
   subscribeSyncState,
   type SyncState,
+  type SyncTarget,
 } from '@/dcim/sync';
 
 /** Subscribes to the DCIM sync state and exposes manual `start`/`cancel`. */
-export function useDcimSync(username: string | undefined): {
+export function useDcimSync(target: SyncTarget | null | undefined): {
   state: SyncState;
   start: () => Promise<void>;
   cancel: () => void;
@@ -22,10 +23,10 @@ export function useDcimSync(username: string | undefined): {
   useEffect(() => subscribeSyncState(() => setState(getSyncState())), []);
 
   const start = useCallback(() => {
-    if (!username) return Promise.resolve();
+    if (!target) return Promise.resolve();
     // Manual runs request media permission (if needed) and clear the pause.
-    return runDcimSync(username, { force: true });
-  }, [username]);
+    return runDcimSync(target, { force: true, allowPrompt: true });
+  }, [target]);
 
   const cancel = useCallback(() => {
     cancelDcimSync();
@@ -40,13 +41,13 @@ export function useDcimSync(username: string | undefined): {
  * foreground and whenever the media library changes (i.e. a new photo/video
  * was just taken). The permission prompt happens only on the Sincronizar tap.
  */
-export function useDcimAutoSync(username: string | undefined): void {
+export function useDcimAutoSync(target: SyncTarget | null | undefined): void {
   const start = useCallback(() => {
-    if (username) void runDcimSync(username);
-  }, [username]);
+    if (target) void runDcimSync(target);
+  }, [target]);
 
   useEffect(() => {
-    if (!username) return;
+    if (!target) return;
 
     let active = true;
 
@@ -72,5 +73,5 @@ export function useDcimAutoSync(username: string | undefined): void {
       appSubscription.remove();
       mediaSubscription.remove();
     };
-  }, [username, start]);
+  }, [target, start]);
 }

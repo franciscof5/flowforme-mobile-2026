@@ -52,4 +52,8 @@ export const STORAGE_KEYS = {
   dcimSyncSince: '@flowforme/dcim-sync-since',
   /** When `true`, auto-sync stays paused until the user syncs manually. */
   dcimSyncPaused: '@flowforme/dcim-sync-paused',
+  /** Whether the periodic background sync is enabled. */
+  dcimBackgroundEnabled: '@flowforme/dcim-background-enabled',
+  /** Epoch ms of the last background sync attempt (for diagnostics). */
+  dcimBackgroundLastRun: '@flowforme/dcim-background-last-run',
 } as const;

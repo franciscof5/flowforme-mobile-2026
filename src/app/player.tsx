@@ -5,6 +5,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect } from 'react';
 import {
   ActivityIndicator,
+  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -20,8 +21,11 @@ export default function PlayerScreen() {
 
   const url = typeof params.url === 'string' ? params.url : undefined;
   const title = typeof params.title === 'string' ? params.title : 'Vídeo';
+  const isImage = /\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i.test(
+    (url ?? '').split('?')[0],
+  );
 
-  const player = useVideoPlayer(url ?? null, (instance) => {
+  const player = useVideoPlayer(isImage ? null : (url ?? null), (instance) => {
     instance.loop = false;
   });
 
@@ -30,16 +34,24 @@ export default function PlayerScreen() {
   });
 
   useEffect(() => {
-    if (url) {
+    if (url && !isImage) {
       player.play();
     }
-  }, [player, url]);
+  }, [player, url, isImage]);
 
-  const isLoading = status === 'loading' || status === 'idle';
+  const isLoading = !isImage && (status === 'loading' || status === 'idle');
 
   return (
     <View style={styles.container}>
-      {url ? (
+      {url && isImage ? (
+        <Image
+          source={{ uri: url }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="contain"
+        />
+      ) : null}
+
+      {url && !isImage ? (
         <VideoView
           player={player}
           style={StyleSheet.absoluteFill}
@@ -55,7 +67,7 @@ export default function PlayerScreen() {
         </View>
       ) : null}
 
-      {error ? (
+      {error && !isImage ? (
         <View style={styles.centerOverlay} pointerEvents="none">
           <Ionicons name="alert-circle-outline" size={40} color={colors.danger} />
           <Text style={styles.errorText}>

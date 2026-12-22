@@ -3,7 +3,6 @@ import {
   B2_API_BASE,
   B2_API_VERSION,
   B2_APP_KEY,
-  B2_BUCKET,
   B2_KEY_ID,
 } from '@/config/b2';
 
@@ -22,8 +21,8 @@ export interface B2Auth {
   downloadUrl: string;
   token: string;
   accountId: string;
-  /** Resolved when the key is restricted to `B2_BUCKET`. */
-  bucketId: string | null;
+  /** Known bucket name → id pairs (populated from a restricted key, cached). */
+  bucketIds: Map<string, string>;
   expiresAt: number;
 }
 
@@ -75,16 +74,17 @@ async function requestAuthorize(): Promise<B2Auth> {
     throw new B2Error('Resposta de autorização do B2 inválida.');
   }
 
-  const allowedBuckets = storage?.allowed?.buckets ?? null;
-  const bucketId =
-    allowedBuckets?.find((bucket) => bucket.name === B2_BUCKET)?.id ?? null;
+  const bucketIds = new Map<string, string>();
+  for (const bucket of storage?.allowed?.buckets ?? []) {
+    if (bucket?.name && bucket?.id) bucketIds.set(bucket.name, bucket.id);
+  }
 
   return {
     apiUrl,
     downloadUrl: storage?.downloadUrl ?? '',
     token,
     accountId,
-    bucketId,
+    bucketIds,
     expiresAt: Date.now() + TOKEN_TTL_MS,
   };
 }
@@ -109,7 +109,7 @@ export function clearB2AuthCache(): void {
   cached = null;
 }
 
-async function listBucketId(auth: B2Auth): Promise<string> {
+async function listBucketId(auth: B2Auth, bucketName: string): Promise<string> {
   const response = await fetch(
     `${auth.apiUrl}/b2api/${B2_API_VERSION}/b2_list_buckets`,
     {
@@ -118,7 +118,7 @@ async function listBucketId(auth: B2Auth): Promise<string> {
         Authorization: auth.token,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ accountId: auth.accountId, bucketName: B2_BUCKET }),
+      body: JSON.stringify({ accountId: auth.accountId, bucketName }),
     },
   );
 
@@ -132,19 +132,22 @@ async function listBucketId(auth: B2Auth): Promise<string> {
   const json = (await response.json()) as {
     buckets?: { bucketId: string; bucketName: string }[];
   };
-  const bucket = json.buckets?.find((item) => item.bucketName === B2_BUCKET);
+  const bucket = json.buckets?.find((item) => item.bucketName === bucketName);
   if (!bucket) {
-    throw new B2Error(
-      `Bucket "${B2_BUCKET}" não encontrado. Crie-o no console do B2.`,
-    );
+    throw new B2Error(`Bucket "${bucketName}" não encontrado no B2.`);
   }
   return bucket.bucketId;
 }
 
-/** Resolves the configured bucket id, caching it on the auth object. */
-export async function resolveBucketId(auth: B2Auth): Promise<string> {
-  if (auth.bucketId) return auth.bucketId;
-  const bucketId = await listBucketId(auth);
-  auth.bucketId = bucketId;
+/** Resolves a bucket name to its id (per-user bucket), caching the lookup. */
+export async function resolveBucketId(
+  auth: B2Auth,
+  bucketName: string,
+): Promise<string> {
+  const known = auth.bucketIds.get(bucketName);
+  if (known) return known;
+
+  const bucketId = await listBucketId(auth, bucketName);
+  auth.bucketIds.set(bucketName, bucketId);
   return bucketId;
 }

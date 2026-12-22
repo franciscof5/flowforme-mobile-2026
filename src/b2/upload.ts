@@ -48,6 +48,7 @@ function encodeFileName(key: string): string {
 }
 
 export interface UploadFileToB2Input {
+  bucket: string;
   key: string;
   uri: string;
   contentType: string;
@@ -62,7 +63,7 @@ export interface UploadFileToB2Input {
  */
 export async function uploadFileToB2(input: UploadFileToB2Input): Promise<void> {
   const auth = await getB2Auth();
-  const bucketId = await resolveBucketId(auth);
+  const bucketId = await resolveBucketId(auth, input.bucket);
   const upload = await getUploadUrl(auth.apiUrl, auth.token, bucketId);
 
   const file = new File(input.uri);

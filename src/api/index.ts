@@ -1,9 +1,8 @@
 import * as Crypto from 'expo-crypto';
 
-import { API_URL, USE_MOCK } from '@/constants/config';
+import { USE_MOCK } from '@/constants/config';
 import { createCachedFlowApi, type CachedFlowApi } from '@/api/cache';
-import { emitUnauthorized } from '@/api/authEvents';
-import { HttpApi } from '@/api/HttpApi';
+import { B2Api } from '@/api/B2Api';
 import { MockApi } from '@/api/MockApi';
 import * as mockStore from '@/api/mockStore';
 import {
@@ -11,7 +10,6 @@ import {
   type UploadFile,
   type UploadResult,
 } from '@/api/uploader';
-import { pb } from '@/lib/pocketbase';
 
 export { ApiError } from '@/api/FlowApi';
 export type { FlowApi, PresignedUpload } from '@/api/FlowApi';
@@ -32,14 +30,7 @@ export function getFlowApi(bucket: string): CachedFlowApi {
   const existing = registry.get(bucket);
   if (existing) return existing;
 
-  const raw = USE_MOCK
-    ? new MockApi(bucket)
-    : new HttpApi({
-        baseUrl: API_URL,
-        bucket,
-        getToken: () => pb.authStore.token || null,
-        onUnauthorized: emitUnauthorized,
-      });
+  const raw = USE_MOCK ? new MockApi(bucket) : new B2Api(bucket);
 
   const cached = createCachedFlowApi(raw);
   registry.set(bucket, cached);

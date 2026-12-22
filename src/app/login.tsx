@@ -23,6 +23,7 @@ export default function LoginScreen() {
 
   const [email, setEmail] = useState(USE_MOCK ? 'francisco@flowforme.app' : '');
   const [password, setPassword] = useState(USE_MOCK ? 'flowforme' : '');
+  const [remember, setRemember] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +32,7 @@ export default function LoginScreen() {
     setIsSubmitting(true);
     setError(null);
     try {
-      await signIn(email, password);
+      await signIn(email, password, remember);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível entrar.');
     } finally {
@@ -102,6 +103,19 @@ export default function LoginScreen() {
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
+
+          <TouchableOpacity
+            style={styles.rememberRow}
+            activeOpacity={0.8}
+            onPress={() => setRemember((value) => !value)}
+          >
+            <Ionicons
+              name={remember ? 'checkbox' : 'square-outline'}
+              size={22}
+              color={colors.primary}
+            />
+            <Text style={styles.rememberLabel}>Salvar sessão</Text>
+          </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.button, isSubmitting && styles.buttonDisabled]}
@@ -204,8 +218,19 @@ const styles = StyleSheet.create({
     color: colors.danger,
     fontSize: 13,
   },
+  rememberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 16,
+  },
+  rememberLabel: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
   button: {
-    marginTop: 20,
+    marginTop: 16,
     height: 52,
     borderRadius: 12,
     backgroundColor: colors.primary,

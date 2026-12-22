@@ -8,6 +8,8 @@ export interface VideoObject {
   durationMs?: number;
   /** Thumbnail of locally recorded videos (a `file://` URI). */
   thumbnailUrl?: string;
+  /** Orientation of the thumbnail found in B2 (`9x16` or `16x9`). */
+  thumbnailOrientation?: '9x16' | '16x9';
 }
 
 /**

@@ -32,5 +32,5 @@ export const DCIM_ALBUM_TITLES = ['Camera', 'Câmera', 'DCIM'];
 export const DCIM_PAGE_SIZE = 100;
 
 export function isB2Configured(): boolean {
-  return Boolean(B2_KEY_ID && B2_APP_KEY && B2_BUCKET);
+  return Boolean(B2_KEY_ID && B2_APP_KEY);
 }

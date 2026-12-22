@@ -30,3 +30,21 @@ export function buildDcimKey(asset: DcimAsset): string {
   const extension = extensionOf(asset.filename, asset.mediaType);
   return `dcim/Camera/asset-${shortHash(asset.id)}.${extension}`;
 }
+
+/**
+ * Alternative key used when a *different* object already exists with the
+ * original name: appends `-{hash(assetId)}` so we never overwrite it.
+ * `IMG_1.jpg` → `IMG_1-<hash>.jpg`.
+ */
+export function buildDcimAltKey(asset: DcimAsset): string {
+  const original = asset.filename.trim().replace(/[\\/]+/g, '-');
+  if (!original) return buildDcimKey(asset);
+
+  const dot = original.lastIndexOf('.');
+  if (dot > 0 && dot < original.length - 1) {
+    const base = original.slice(0, dot);
+    const extension = original.slice(dot + 1);
+    return `dcim/Camera/${base}-${shortHash(asset.id)}.${extension}`;
+  }
+  return `dcim/Camera/${original}-${shortHash(asset.id)}`;
+}

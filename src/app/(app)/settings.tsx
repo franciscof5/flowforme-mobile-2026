@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -16,8 +17,14 @@ import { isB2Configured } from '@/config/b2';
 import { STORAGE_KEYS } from '@/constants/config';
 import { colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
-import { loadSyncSince, saveSyncSince } from '@/dcim/settings';
+import {
+  loadBackgroundEnabled,
+  loadBackgroundLastRun,
+  loadSyncSince,
+  saveSyncSince,
+} from '@/dcim/settings';
 import type { SyncState } from '@/dcim/sync';
+import { setDcimBackgroundEnabled } from '@/dcim/backgroundTask';
 import { useDcimSync } from '@/hooks/useDcimSync';
 
 const SINCE_PRESETS: { label: string; days: number | null }[] = [
@@ -35,6 +42,15 @@ function formatDate(date: Date): string {
 
 function daysAgo(days: number): Date {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+}
+
+function formatDateTime(ms: number): string {
+  const date = new Date(ms);
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${day}/${month} ${hours}:${minutes}`;
 }
 
 function backupSummary(state: SyncState): { title: string; subtitle: string } {
@@ -95,9 +111,11 @@ function backupSummary(state: SyncState): { title: string; subtitle: string } {
 export default function SettingsScreen() {
   const { user, signOut } = useAuth();
   const { state: syncState, start: startSync, cancel: cancelSync } =
-    useDcimSync(user?.username);
+    useDcimSync(user);
   const [wifiOnly, setWifiOnly] = useState(false);
   const [sinceDate, setSinceDate] = useState<Date | null>(null);
+  const [bgEnabled, setBgEnabled] = useState(true);
+  const [bgLastRun, setBgLastRun] = useState<number | null>(null);
 
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
   const backup = backupSummary(syncState);
@@ -109,6 +127,12 @@ export default function SettingsScreen() {
     });
     loadSyncSince().then((value) => {
       if (active) setSinceDate(value ? new Date(value) : null);
+    });
+    loadBackgroundEnabled().then((value) => {
+      if (active) setBgEnabled(value);
+    });
+    loadBackgroundLastRun().then((value) => {
+      if (active) setBgLastRun(value);
     });
     return () => {
       active = false;
@@ -132,6 +156,19 @@ export default function SettingsScreen() {
       return;
     }
     void commitSince(daysAgo(days), true);
+  }
+
+  async function toggleBackground() {
+    const next = !bgEnabled;
+    setBgEnabled(next);
+    const result = await setDcimBackgroundEnabled(next);
+    if (!result.ok) {
+      setBgEnabled(!next);
+      Alert.alert(
+        'Sync em background',
+        result.message ?? 'Não foi possível alterar.',
+      );
+    }
   }
 
   function handleLogout() {
@@ -249,6 +286,82 @@ export default function SettingsScreen() {
         ))}
       </View>
 
+      <TouchableOpacity
+        style={[styles.bgButton, bgEnabled ? styles.bgOn : styles.bgOff]}
+        activeOpacity={0.85}
+        onPress={() => {
+          void toggleBackground();
+        }}
+      >
+        <Ionicons
+          name={bgEnabled ? 'cloud-done-outline' : 'cloud-offline-outline'}
+          size={18}
+          color={bgEnabled ? colors.success : colors.primary}
+        />
+        <Text
+          style={[
+            styles.bgLabel,
+            bgEnabled ? styles.bgOnLabel : styles.bgOffLabel,
+          ]}
+        >
+          {bgEnabled ? 'Desligar sync' : 'Ligar sync'}
+        </Text>
+      </TouchableOpacity>
+
+      <Text style={styles.bgHint}>
+        {bgLastRun
+          ? `Última execução em background: ${formatDateTime(bgLastRun)}`
+          : 'Ainda não executou em background.'}
+      </Text>
+
+      <Text style={styles.sectionLabel}>Gestão</Text>
+      <TouchableOpacity
+        style={styles.card}
+        activeOpacity={0.8}
+        onPress={() => router.push('/brands-config')}
+      >
+        <View style={styles.rowIcon}>
+          <Ionicons name="pricetag-outline" size={18} color={colors.primary} />
+        </View>
+        <View style={styles.rowText}>
+          <Text style={styles.rowTitle}>Brands</Text>
+          <Text style={styles.rowSubtitle}>
+            Editar configurações das brands (redes, agenda, naming, assets)
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.card, styles.cardSpaced]}
+        activeOpacity={0.8}
+        onPress={() => router.push('/assets')}
+      >
+        <View style={styles.rowIcon}>
+          <Ionicons name="folder-open-outline" size={18} color={colors.primary} />
+        </View>
+        <View style={styles.rowText}>
+          <Text style={styles.rowTitle}>Biblioteca de assets</Text>
+          <Text style={styles.rowSubtitle}>
+            SVGs, overlays, músicas e vinhetas
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.card, styles.cardSpaced]}
+        activeOpacity={0.8}
+        onPress={() => router.push('/channels')}
+      >
+        <View style={styles.rowIcon}>
+          <Ionicons name="tv-outline" size={18} color={colors.primary} />
+        </View>
+        <View style={styles.rowText}>
+          <Text style={styles.rowTitle}>Canais</Text>
+          <Text style={styles.rowSubtitle}>Contas e canais disponíveis</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+      </TouchableOpacity>
+
       <Text style={styles.sectionLabel}>Sessão</Text>
       <TouchableOpacity
         style={styles.logoutButton}
@@ -295,6 +408,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 14,
+  },
+  cardSpaced: {
+    marginTop: 10,
   },
   avatar: {
     width: 46,
@@ -396,6 +512,40 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 13,
     fontWeight: '600',
+  },
+  bgButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 12,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  bgOn: {
+    backgroundColor: 'rgba(74, 222, 128, 0.14)',
+    borderColor: 'rgba(74, 222, 128, 0.5)',
+  },
+  bgOff: {
+    backgroundColor: colors.primaryMuted,
+    borderColor: colors.primary,
+  },
+  bgLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  bgOnLabel: {
+    color: colors.success,
+  },
+  bgOffLabel: {
+    color: colors.primary,
+  },
+  bgHint: {
+    color: colors.textMuted,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 8,
   },
   disabled: {
     opacity: 0.4,

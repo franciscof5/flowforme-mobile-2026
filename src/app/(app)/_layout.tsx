@@ -11,7 +11,7 @@ export default function AppTabsLayout() {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
   useRecordingRecovery(user?.username);
-  useDcimAutoSync(user?.username);
+  useDcimAutoSync(user);
 
   // Edge-to-edge on Android draws under the system nav bar. Reserve its height
   // so the tab bar sits above the Android navigation buttons.
@@ -56,11 +56,11 @@ export default function AppTabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="edited"
+        name="brands"
         options={{
-          title: 'Editados',
+          title: 'Brands',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="cut-outline" size={size} color={color} />
+            <Ionicons name="pricetag-outline" size={size} color={color} />
           ),
         }}
       />

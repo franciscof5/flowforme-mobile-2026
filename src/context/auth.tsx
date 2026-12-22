@@ -19,7 +19,11 @@ interface AuthContextValue {
   session: Session | null;
   user: SessionUser | null;
   isLoading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (
+    email: string,
+    password: string,
+    remember: boolean,
+  ) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -29,8 +33,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function persistSession(session: Session | null): Promise<void> {
-  if (session) {
+async function persistSession(
+  session: Session | null,
+  remember = true,
+): Promise<void> {
+  if (session && remember) {
     await AsyncStorage.setItem(STORAGE_KEYS.session, JSON.stringify(session));
   } else {
     await AsyncStorage.removeItem(STORAGE_KEYS.session);
@@ -75,41 +82,49 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const trimmedEmail = email.trim();
+  const signIn = useCallback(
+    async (email: string, password: string, remember: boolean) => {
+      const trimmedEmail = email.trim();
 
-    if (!trimmedEmail || !password) {
-      throw new Error('Informe email e senha.');
-    }
+      if (!trimmedEmail || !password) {
+        throw new Error('Informe email e senha.');
+      }
 
-    if (USE_MOCK) {
-      await sleep(600);
-      const next: Session = { user: { ...MOCK_USER } };
-      await persistSession(next);
-      setSession(next);
-      return;
-    }
+      if (USE_MOCK) {
+        await sleep(600);
+        const next: Session = { user: { ...MOCK_USER } };
+        await persistSession(next, remember);
+        setSession(next);
+        return;
+      }
 
-    try {
-      const auth = await pb
-        .collection('users')
-        .authWithPassword(trimmedEmail, password);
-      const record = auth.record as unknown as Record<string, unknown>;
-      const username = String(
-        record.username ?? record.name ?? record.email ?? trimmedEmail,
-      );
-      const bucket = String(record.bucket ?? 'default-bucket');
+      try {
+        const auth = await pb
+          .collection('users')
+          .authWithPassword(trimmedEmail, password);
+        const record = auth.record as unknown as Record<string, unknown>;
+        const username = String(
+          record.username ?? record.name ?? record.email ?? trimmedEmail,
+        );
+        // One B2 bucket per user, named after the PocketBase user id.
+        const bucket = String(record.id ?? record.bucket ?? 'default-bucket');
 
-      const next: Session = {
-        user: { username, bucket },
-        token: pb.authStore.token,
-      };
-      await persistSession(next);
-      setSession(next);
-    } catch (error) {
-      throw new Error(friendlyAuthError(error));
-    }
-  }, []);
+        const next: Session = {
+          user: { username, bucket },
+          token: pb.authStore.token,
+        };
+        await persistSession(next, remember);
+        if (!remember) {
+          // Do not keep the PocketBase token persisted when "Salvar sessão" is off.
+          await AsyncStorage.removeItem(STORAGE_KEYS.pbAuth);
+        }
+        setSession(next);
+      } catch (error) {
+        throw new Error(friendlyAuthError(error));
+      }
+    },
+    [],
+  );
 
   const signOut = useCallback(async () => {
     if (!USE_MOCK) {
